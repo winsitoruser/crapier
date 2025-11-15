@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Add Contacts - Telegram Scraper{% endblock %}
+{% block page_title %}Add Contacts{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Warning -->
+    <div class="card warning-card">
+        <div class="card-header" style="background: #ff9800;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h2>⚠️ Warning</h2>
+        </div>
+        <div class="card-body">
+            <div class="warning-box">
+                <i class="fas fa-shield-alt"></i>
+                <div>
+                    <strong>WARNING:</strong> This feature can get your account banned if misused!
+                    <ul>
+                        <li>Telegram has strict rate limits</li>
+                        <li>Only add contacts you actually know</li>
+                        <li>Use 3+ second delay between adds</li>
+                        <li>Don't add more than 20-30 contacts per session</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-user-plus"></i>
+            <h2>Add Contacts</h2>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label for="contactUserIds">
+                    <i class="fas fa-list"></i>
+                    User IDs (one per line or comma separated)
+                </label>
+                <textarea 
+                    id="contactUserIds" 
+                    rows="12"
+                    placeholder="Enter user IDs from scraped data&#10;Example:&#10;123456789&#10;987654321&#10;or: 123456789, 987654321, 555666777"
+                ></textarea>
+                <small>Get user IDs from your scraped data files (column: id)</small>
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-secondary" onclick="document.getElementById('contactUserIds').value = ''">
+                    <i class="fas fa-times"></i>
+                    Clear
+                </button>
+                <button class="btn btn-success" onclick="startAddContacts()">
+                    <i class="fas fa-user-plus"></i>
+                    Add to Contacts
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Progress -->
+    <div id="contactProgress" class="card" style="display: none;">
+        <div class="card-header">
+            <i class="fas fa-spinner fa-spin"></i>
+            <h2>Adding Contacts...</h2>
+        </div>
+        <div class="card-body">
+            <div class="progress-bar">
+                <div class="progress-fill" id="contactProgressBar"></div>
+            </div>
+            <p id="contactStatus" style="margin-top: 12px; text-align: center;">Processing...</p>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div id="contactResults" class="card" style="display: none;">
+        <div class="card-header success">
+            <i class="fas fa-check-circle"></i>
+            <h2>Results</h2>
+        </div>
+        <div class="card-body">
+            <div class="result-stats">
+                <div class="stat-box success">
+                    <i class="fas fa-check-circle"></i>
+                    <strong id="contactSuccess">0</strong>
+                    <span>Added</span>
+                </div>
+                <div class="stat-box error">
+                    <i class="fas fa-times-circle"></i>
+                    <strong id="contactFailed">0</strong>
+                    <span>Failed</span>
+                </div>
+            </div>
+            <div id="contactErrors" class="error-list"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

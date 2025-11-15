@@ -1,0 +1,135 @@
+{% extends "messages/base_messages.html" %}
+{% set active_tab = 'compose' %}
+{% set page_title = 'Compose Message' %}
+{% block tab_content %}
+<div class="compose-layout">
+<div class="compose-main">
+<div class="card">
+<div class="card-header"><i class="fas fa-users"></i><h3>Recipients</h3>
+<button class="btn btn-sm btn-primary" onclick="window.location.href='/contacts'"><i class="fas fa-address-book"></i> Import from Contacts</button>
+</div>
+<div class="card-body">
+<textarea id="messageUserIds" rows="4" placeholder="User IDs (one per line or comma-separated)"></textarea>
+<div class="recipient-info">
+<span class="badge badge-primary" id="recipientCount">0 recipients</span>
+<button class="btn btn-sm btn-secondary" onclick="validateRecipients()"><i class="fas fa-check"></i> Validate</button>
+</div>
+</div>
+</div>
+<div class="card editor-card">
+<div class="card-header"><i class="fas fa-edit"></i><h3>Message Editor</h3>
+<div class="editor-toolbar">
+<button class="toolbar-btn" onclick="formatText('bold')" title="Bold"><i class="fas fa-bold"></i></button>
+<button class="toolbar-btn" onclick="formatText('italic')" title="Italic"><i class="fas fa-italic"></i></button>
+<button class="toolbar-btn" onclick="formatText('code')" title="Code"><i class="fas fa-code"></i></button>
+<button class="toolbar-btn" onclick="formatText('link')" title="Link"><i class="fas fa-link"></i></button>
+<span class="toolbar-divider"></span>
+<button class="toolbar-btn" onclick="insertEmoji('👍')" title="Emoji">😊</button>
+<button class="toolbar-btn" onclick="showEmojiPicker()" title="More"><i class="fas fa-smile"></i></button>
+</div>
+</div>
+<div class="card-body editor-body">
+<div class="editor-wrapper">
+<textarea id="messageText" class="message-editor" placeholder="Write your message here..."></textarea>
+<div class="editor-preview" id="editorPreview" style="display:none;">
+<div class="preview-header"><strong>Preview</strong>
+<button onclick="togglePreview()" class="btn-close-preview"><i class="fas fa-times"></i></button>
+</div>
+<div class="preview-content" id="previewContent"></div>
+</div>
+</div>
+<div class="editor-footer">
+<div class="editor-stats">
+<span><i class="fas fa-font"></i> <strong id="charCount">0</strong> chars</span>
+<span><i class="fas fa-align-left"></i> <strong id="wordCount">0</strong> words</span>
+<span><i class="fas fa-align-justify"></i> <strong id="lineCount">1</strong> lines</span>
+</div>
+<button class="btn btn-sm btn-primary" onclick="togglePreview()"><i class="fas fa-eye"></i> Preview</button>
+</div>
+</div>
+</div>
+<div class="card settings-card">
+<div class="card-header"><i class="fas fa-cog"></i><h3>Campaign Settings</h3></div>
+<div class="card-body">
+<div class="settings-grid">
+<div class="form-group">
+<label><i class="fas fa-clock"></i> Delay Between Messages</label>
+<input type="range" id="delaySlider" min="5" max="60" value="15" oninput="updateDelayValue(this.value)">
+<div class="delay-display"><span id="delayValue">15</span> seconds
+<small class="safety-indicator" id="safetyIndicator">⚠️ Moderate Risk</small>
+</div>
+</div>
+<div class="form-group">
+<label><i class="fas fa-save"></i> Save as Template</label>
+<input type="text" id="quickTemplateName" placeholder="Template name...">
+<button class="btn btn-success btn-block" onclick="quickSaveTemplate()"><i class="fas fa-save"></i> Save Template</button>
+</div>
+</div>
+</div>
+</div>
+<div class="campaign-actions">
+<button class="btn btn-lg btn-secondary" onclick="clearForm()"><i class="fas fa-eraser"></i> Clear</button>
+<button class="btn btn-lg btn-primary" onclick="previewCampaign()"><i class="fas fa-search"></i> Preview</button>
+<button class="btn btn-lg btn-success" onclick="startSendMessages()"><i class="fas fa-rocket"></i> Launch Campaign</button>
+</div>
+</div>
+<div class="compose-sidebar">
+<div class="card personalization-card">
+<div class="card-header"><i class="fas fa-magic"></i><h4>Personalization</h4></div>
+<div class="card-body">
+<p class="helper-text">Click to insert tags:</p>
+<div class="tag-grid">
+<div class="tag-card" onclick="insertTag('{first_name}')"><i class="fas fa-user"></i><strong>{first_name}</strong><small>First Name</small></div>
+<div class="tag-card" onclick="insertTag('{last_name}')"><i class="fas fa-user-tag"></i><strong>{last_name}</strong><small>Last Name</small></div>
+<div class="tag-card" onclick="insertTag('{name}')"><i class="fas fa-id-card"></i><strong>{name}</strong><small>Full Name</small></div>
+<div class="tag-card" onclick="insertTag('{username}')"><i class="fas fa-at"></i><strong>{username}</strong><small>Username</small></div>
+</div>
+</div>
+</div>
+<div class="card quick-templates-card">
+<div class="card-header"><i class="fas fa-bolt"></i><h4>Quick Templates</h4></div>
+<div class="card-body"><div id="quickTemplatesList" class="quick-templates-list"><p class="text-muted">No templates yet</p></div></div>
+</div>
+</div>
+</div>
+<div id="messageProgress" class="card progress-card" style="display:none;">
+<div class="card-header"><i class="fas fa-paper-plane fa-pulse"></i><h2>Campaign in Progress</h2><div class="safety-badge" id="safetyBadge">NORMAL</div></div>
+<div class="card-body">
+<div class="queue-stats-grid">
+<div class="stat-card total"><div class="stat-icon"><i class="fas fa-list"></i></div><div class="stat-info"><strong id="queueTotal">0</strong><span>Total</span></div></div>
+<div class="stat-card sent"><div class="stat-icon"><i class="fas fa-check-circle"></i></div><div class="stat-info"><strong id="queueSent">0</strong><span>Sent</span></div></div>
+<div class="stat-card failed"><div class="stat-icon"><i class="fas fa-times-circle"></i></div><div class="stat-info"><strong id="queueFailed">0</strong><span>Failed</span></div></div>
+<div class="stat-card queued"><div class="stat-icon"><i class="fas fa-clock"></i></div><div class="stat-info"><strong id="queueQueued">0</strong><span>Queued</span></div></div>
+</div>
+<div class="progress-section">
+<div class="progress-header"><span id="progressText">Processing...</span><span id="progressPercent">0%</span></div>
+<div class="progress-bar-large"><div class="progress-fill-animated" id="messageProgressBar"></div></div>
+</div>
+<div class="current-status">
+<div class="status-row"><span class="status-label"><i class="fas fa-user"></i> Current:</span><span class="status-value" id="currentContact">-</span></div>
+<div class="status-row"><span class="status-label"><i class="fas fa-hourglass-half"></i> Remaining:</span><span class="status-value" id="timeRemaining">-</span></div>
+<div class="status-row"><span class="status-label"><i class="fas fa-tachometer-alt"></i> Delay:</span><span class="status-value" id="currentDelay">-</span></div>
+</div>
+<div class="live-feed">
+<div class="feed-header"><h4><i class="fas fa-broadcast-tower"></i> Live Activity</h4>
+<div class="feed-tabs">
+<button class="feed-tab active" onclick="switchFeed('sent')">✅ Sent (<span id="sentCount">0</span>)</button>
+<button class="feed-tab" onclick="switchFeed('failed')">❌ Failed (<span id="failedCount">0</span>)</button>
+</div>
+</div>
+<div class="feed-content" id="sentFeed"><div id="sentList" class="feed-list"></div></div>
+<div class="feed-content" id="failedFeed" style="display:none;"><div id="failedList" class="feed-list"></div></div>
+</div>
+</div>
+</div>
+<div id="messageResults" class="card results-card" style="display:none;">
+<div class="card-header success"><i class="fas fa-trophy"></i><h2>Campaign Complete!</h2></div>
+<div class="card-body">
+<div class="result-summary">
+<div class="result-stat success"><div class="result-icon"><i class="fas fa-check-circle"></i></div><div class="result-info"><strong id="messageSent">0</strong><span>Successfully Sent</span></div></div>
+<div class="result-stat failed"><div class="result-icon"><i class="fas fa-times-circle"></i></div><div class="result-info"><strong id="messageFailed">0</strong><span>Failed</span></div></div>
+</div>
+<button class="btn btn-lg btn-primary btn-block" onclick="location.reload()"><i class="fas fa-plus"></i> Start New Campaign</button>
+</div>
+</div>
+{% endblock %}

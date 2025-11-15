@@ -1,0 +1,26 @@
+{% extends "messages/base_messages.html" %}
+{% set active_tab = 'history' %}
+{% set page_title = 'Campaign History' %}
+{% block tab_content %}
+<div class="history-header">
+<h3><i class="fas fa-history"></i> Campaign History</h3>
+<div class="history-filters">
+<select id="historyFilter" onchange="filterHistory()">
+<option value="all">All Campaigns</option>
+<option value="today">Today</option>
+<option value="week">This Week</option>
+<option value="month">This Month</option>
+</select>
+<select id="historySortBy" onchange="sortHistory()">
+<option value="recent">Most Recent</option>
+<option value="oldest">Oldest First</option>
+<option value="largest">Largest First</option>
+<option value="success">Highest Success Rate</option>
+</select>
+</div>
+</div>
+<div id="historyTimeline" class="history-timeline"></div>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{loadHistory();});
+</script>
+{% endblock %}

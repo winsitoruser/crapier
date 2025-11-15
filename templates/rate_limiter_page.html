@@ -1,0 +1,483 @@
+{% extends "base.html" %}
+
+{% block title %}Rate Limit Monitor - Telegram Scraper{% endblock %}
+{% block page_title %}Rate Limit Monitor{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Status Overview -->
+    <div class="card">
+        <div class="card-header" id="statusHeader">
+            <i class="fas fa-shield-alt"></i>
+            <h2>System Status</h2>
+            <button class="btn btn-sm btn-primary" onclick="refreshStatus()">
+                <i class="fas fa-sync-alt"></i>
+                Refresh
+            </button>
+        </div>
+        <div class="card-body">
+            <div id="statusLoading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading status...</p>
+            </div>
+            
+            <div id="statusContent" style="display: none;">
+                <!-- Safety Level -->
+                <div class="safety-level-container">
+                    <div class="safety-level" id="safetyLevel">
+                        <i class="fas fa-shield-alt"></i>
+                        <div>
+                            <strong>Safety Level</strong>
+                            <span id="safetyLevelText">NORMAL</span>
+                        </div>
+                    </div>
+                    
+                    <div class="cooldown-status" id="cooldownStatus" style="display: none;">
+                        <i class="fas fa-pause-circle"></i>
+                        <div>
+                            <strong>In Cooldown</strong>
+                            <span id="cooldownUntil">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Statistics -->
+                <div class="stats-grid">
+                    <div class="stat-box-rl">
+                        <i class="fas fa-tasks"></i>
+                        <div>
+                            <strong id="totalRequests">0</strong>
+                            <span>Total Requests</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-box-rl warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <div>
+                            <strong id="floodWaits">0</strong>
+                            <span>Flood Waits</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-box-rl success">
+                        <i class="fas fa-check-circle"></i>
+                        <div>
+                            <strong id="consecutiveSuccess">0</strong>
+                            <span>Consecutive Success</span>
+                        </div>
+                    </div>
+                    
+                    <div class="stat-box-rl error">
+                        <i class="fas fa-times-circle"></i>
+                        <div>
+                            <strong id="errorCount">0</strong>
+                            <span>Errors</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recommendations -->
+                <div class="recommendations" id="recommendations">
+                    <h4><i class="fas fa-lightbulb"></i> Recommendations</h4>
+                    <div id="recommendationsList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Current Delays -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-clock"></i>
+            <h2>Current Delays</h2>
+        </div>
+        <div class="card-body">
+            <div class="table-container">
+                <table class="delays-table">
+                    <thead>
+                        <tr>
+                            <th>Action Type</th>
+                            <th>Current Delay</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="delaysTable">
+                        <!-- Delays will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Session Usage -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-chart-bar"></i>
+            <h2>Session Usage</h2>
+        </div>
+        <div class="card-body">
+            <div id="sessionUsage">
+                <!-- Session usage will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="card warning-card">
+        <div class="card-header" style="background: #ff9800;">
+            <i class="fas fa-tools"></i>
+            <h2>Admin Actions</h2>
+        </div>
+        <div class="card-body">
+            <p class="text-muted">Use these actions carefully. Resetting may cause temporary disruption.</p>
+            <div class="form-actions">
+                <button class="btn btn-secondary" onclick="resetRateLimiter()">
+                    <i class="fas fa-redo"></i>
+                    Reset Rate Limiter
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let statusInterval = null;
+
+// Auto-load on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadStatus();
+    // Auto-refresh every 5 seconds
+    statusInterval = setInterval(loadStatus, 5000);
+});
+
+// Stop interval when leaving page
+window.addEventListener('beforeunload', function() {
+    if (statusInterval) {
+        clearInterval(statusInterval);
+    }
+});
+
+async function loadStatus() {
+    try {
+        const response = await fetch('/api/rate-limit-status');
+        const data = await response.json();
+        
+        if (data.success) {
+            displayStatus(data.status, data.recommendations);
+            document.getElementById('statusLoading').style.display = 'none';
+            document.getElementById('statusContent').style.display = 'block';
+        }
+    } catch (error) {
+        console.error('Error loading status:', error);
+    }
+}
+
+function displayStatus(status, recommendations) {
+    // Safety Level
+    const safetyLevel = document.getElementById('safetyLevel');
+    const safetyLevelText = document.getElementById('safetyLevelText');
+    
+    safetyLevel.className = 'safety-level safety-' + status.safety_level.toLowerCase();
+    safetyLevelText.textContent = status.safety_level;
+    
+    // Cooldown
+    if (status.in_cooldown && status.cooldown_until) {
+        document.getElementById('cooldownStatus').style.display = 'flex';
+        const cooldownTime = new Date(status.cooldown_until);
+        document.getElementById('cooldownUntil').textContent = 'Until ' + cooldownTime.toLocaleTimeString();
+    } else {
+        document.getElementById('cooldownStatus').style.display = 'none';
+    }
+    
+    // Statistics
+    document.getElementById('totalRequests').textContent = status.stats.total_requests;
+    document.getElementById('floodWaits').textContent = status.stats.flood_waits;
+    document.getElementById('consecutiveSuccess').textContent = status.consecutive_success;
+    document.getElementById('errorCount').textContent = status.stats.errors;
+    
+    // Delays
+    const delaysTable = document.getElementById('delaysTable');
+    delaysTable.innerHTML = '';
+    
+    for (const [action, delay] of Object.entries(status.current_delays)) {
+        const row = document.createElement('tr');
+        
+        let statusClass = 'safe';
+        let statusText = 'Normal';
+        
+        if (delay > 15) {
+            statusClass = 'danger';
+            statusText = 'High Throttle';
+        } else if (delay > 5) {
+            statusClass = 'warning';
+            statusText = 'Moderate';
+        }
+        
+        row.innerHTML = `
+            <td><strong>${action}</strong></td>
+            <td>${delay.toFixed(1)}s</td>
+            <td><span class="badge badge-${statusClass}">${statusText}</span></td>
+        `;
+        
+        delaysTable.appendChild(row);
+    }
+    
+    // Session Usage
+    const sessionUsage = document.getElementById('sessionUsage');
+    sessionUsage.innerHTML = '';
+    
+    for (const [action, usage] of Object.entries(status.session_usage)) {
+        const usageCard = document.createElement('div');
+        usageCard.className = 'usage-card';
+        
+        let colorClass = 'success';
+        if (usage.percentage > 80) {
+            colorClass = 'danger';
+        } else if (usage.percentage > 50) {
+            colorClass = 'warning';
+        }
+        
+        usageCard.innerHTML = `
+            <div class="usage-header">
+                <strong>${action}</strong>
+                <span class="badge badge-${colorClass}">${usage.percentage.toFixed(0)}%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill bg-${colorClass}" style="width: ${usage.percentage}%"></div>
+            </div>
+            <small>${usage.current} / ${usage.max_per_hour} per hour</small>
+        `;
+        
+        sessionUsage.appendChild(usageCard);
+    }
+    
+    // Recommendations
+    const recommendationsList = document.getElementById('recommendationsList');
+    recommendationsList.innerHTML = '';
+    
+    if (recommendations && recommendations.length > 0) {
+        recommendations.forEach(rec => {
+            const recItem = document.createElement('div');
+            recItem.className = 'recommendation-item';
+            recItem.textContent = rec;
+            recommendationsList.appendChild(recItem);
+        });
+    } else {
+        recommendationsList.innerHTML = '<p class="text-muted">No recommendations at this time</p>';
+    }
+}
+
+function refreshStatus() {
+    document.getElementById('statusLoading').style.display = 'flex';
+    document.getElementById('statusContent').style.display = 'none';
+    loadStatus();
+}
+
+async function resetRateLimiter() {
+    if (!confirm('Reset rate limiter? This will clear all tracking data.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/reset-rate-limiter', {
+            method: 'POST'
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Rate limiter reset successfully!');
+            refreshStatus();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error resetting rate limiter: ' + error.message);
+    }
+}
+</script>
+
+<style>
+.safety-level-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.safety-level, .cooldown-status {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 12px;
+    border: 3px solid;
+}
+
+.safety-level.safety-safe {
+    background: #d4edda;
+    border-color: #28a745;
+    color: #155724;
+}
+
+.safety-level.safety-normal {
+    background: #d1ecf1;
+    border-color: #17a2b8;
+    color: #0c5460;
+}
+
+.safety-level.safety-warning {
+    background: #fff3cd;
+    border-color: #ffc107;
+    color: #856404;
+}
+
+.safety-level.safety-danger {
+    background: #f8d7da;
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+.safety-level i, .cooldown-status i {
+    font-size: 2.5rem;
+}
+
+.cooldown-status {
+    background: #f8d7da;
+    border-color: #dc3545;
+    color: #721c24;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.stat-box-rl {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    background: #f5f7fa;
+    border-radius: 12px;
+    border-left: 4px solid #0088cc;
+}
+
+.stat-box-rl.success {
+    border-left-color: #28a745;
+}
+
+.stat-box-rl.warning {
+    border-left-color: #ffc107;
+}
+
+.stat-box-rl.error {
+    border-left-color: #dc3545;
+}
+
+.stat-box-rl i {
+    font-size: 2rem;
+    color: #0088cc;
+}
+
+.stat-box-rl.success i {
+    color: #28a745;
+}
+
+.stat-box-rl.warning i {
+    color: #ffc107;
+}
+
+.stat-box-rl.error i {
+    color: #dc3545;
+}
+
+.stat-box-rl strong {
+    display: block;
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+.stat-box-rl span {
+    font-size: 0.9rem;
+    color: #6c757d;
+}
+
+.recommendations {
+    background: #fff3cd;
+    padding: 20px;
+    border-radius: 12px;
+    border-left: 4px solid #ffc107;
+}
+
+.recommendations h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    color: #856404;
+}
+
+.recommendation-item {
+    padding: 10px;
+    margin-bottom: 8px;
+    background: white;
+    border-radius: 6px;
+    color: #856404;
+}
+
+.delays-table {
+    width: 100%;
+}
+
+.usage-card {
+    padding: 16px;
+    background: #f5f7fa;
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.usage-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.bg-success {
+    background: #28a745 !important;
+}
+
+.bg-warning {
+    background: #ffc107 !important;
+}
+
+.bg-danger {
+    background: #dc3545 !important;
+}
+
+.badge {
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.badge-safe {
+    background: #28a745;
+    color: white;
+}
+
+.badge-warning {
+    background: #ffc107;
+    color: #000;
+}
+
+.badge-danger {
+    background: #dc3545;
+    color: white;
+}
+</style>
+{% endblock %}

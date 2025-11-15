@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Telegram Scraper{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/modern-dashboard.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-override.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme-modern.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <i class="fab fa-telegram"></i>
+                <h1>Telegram Tools</h1>
+            </div>
+            <button class="sidebar-toggle" id="sidebarToggle">
+                <i class="fas fa-bars"></i>
+            </button>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="/" class="nav-item {% if request.endpoint == 'index' %}active{% endif %}">
+                <i class="fas fa-home"></i>
+                <span>Dashboard</span>
+            </a>
+            
+            <a href="/my-groups" class="nav-item {% if request.endpoint == 'my_groups' %}active{% endif %}">
+                <i class="fas fa-list"></i>
+                <span>My Groups</span>
+            </a>
+            
+            <a href="/scraper" class="nav-item {% if request.endpoint == 'scraper' %}active{% endif %}">
+                <i class="fas fa-download"></i>
+                <span>Scrape Members</span>
+            </a>
+            
+            <div class="nav-divider">
+                <span>Advanced Tools</span>
+            </div>
+            
+            <a href="/contacts" class="nav-item {% if request.endpoint == 'contacts' %}active{% endif %}">
+                <i class="fas fa-user-plus"></i>
+                <span>Add Contacts</span>
+            </a>
+            
+            <a href="/messages" class="nav-item {% if request.endpoint == 'messages' %}active{% endif %}">
+                <i class="fas fa-paper-plane"></i>
+                <span>Message Blaster</span>
+            </a>
+            
+            <div class="nav-divider">
+                <span>System</span>
+            </div>
+            
+            <a href="/rate-limiter" class="nav-item {% if request.endpoint == 'rate_limiter_page' %}active{% endif %}">
+                <i class="fas fa-shield-alt"></i>
+                <span>Rate Limit Monitor</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="auth-status-sidebar" id="authStatusSidebar">
+                <i class="fas fa-circle-notch fa-spin"></i>
+                <span>Checking...</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-wrapper">
+        <!-- Top Bar -->
+        <header class="top-bar">
+            <button class="mobile-toggle" id="mobileToggle">
+                <i class="fas fa-bars"></i>
+            </button>
+            
+            <div class="page-title">
+                <h2>{% block page_title %}Dashboard{% endblock %}</h2>
+            </div>
+
+            <div class="top-bar-actions">
+                <button class="icon-btn" onclick="location.reload()" title="Refresh">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <div class="content-area">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+        // Sidebar toggle
+        document.getElementById('sidebarToggle').addEventListener('click', function() {
+            document.getElementById('sidebar').classList.toggle('collapsed');
+        });
+
+        document.getElementById('mobileToggle').addEventListener('click', function() {
+            document.getElementById('sidebar').classList.toggle('mobile-open');
+        });
+
+        // Check auth on load
+        document.addEventListener('DOMContentLoaded', function() {
+            checkAuthSidebar();
+        });
+
+        async function checkAuthSidebar() {
+            const authStatus = document.getElementById('authStatusSidebar');
+            
+            try {
+                const response = await fetch('/api/check-auth');
+                const data = await response.json();
+                
+                if (data.authenticated) {
+                    authStatus.className = 'auth-status-sidebar authenticated';
+                    authStatus.innerHTML = `
+                        <i class="fas fa-check-circle"></i>
+                        <span>${data.phone}</span>
+                    `;
+                } else {
+                    authStatus.className = 'auth-status-sidebar not-authenticated';
+                    authStatus.innerHTML = `
+                        <i class="fas fa-exclamation-circle"></i>
+                        <span>Not Auth</span>
+                    `;
+                }
+            } catch (error) {
+                authStatus.className = 'auth-status-sidebar not-authenticated';
+                authStatus.innerHTML = `
+                    <i class="fas fa-times-circle"></i>
+                    <span>Error</span>
+                `;
+            }
+        }
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

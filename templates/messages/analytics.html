@@ -1,0 +1,32 @@
+{% extends "messages/base_messages.html" %}
+{% set active_tab = 'analytics' %}
+{% set page_title = 'Campaign Analytics' %}
+{% block tab_content %}
+<div class="analytics-header">
+<h3><i class="fas fa-chart-bar"></i> Campaign Analytics</h3>
+<div class="date-range-selector">
+<button class="date-btn active" onclick="setDateRange('week')">7 Days</button>
+<button class="date-btn" onclick="setDateRange('month')">30 Days</button>
+<button class="date-btn" onclick="setDateRange('all')">All Time</button>
+</div>
+</div>
+<div class="analytics-dashboard">
+<div class="metrics-grid">
+<div class="metric-card blue"><div class="metric-icon"><i class="fas fa-paper-plane"></i></div><div class="metric-content"><h4>Total Campaigns</h4><div class="metric-value" id="totalCampaigns">0</div></div></div>
+<div class="metric-card green"><div class="metric-icon"><i class="fas fa-check-double"></i></div><div class="metric-content"><h4>Messages Sent</h4><div class="metric-value" id="totalSent">0</div></div></div>
+<div class="metric-card orange"><div class="metric-icon"><i class="fas fa-percentage"></i></div><div class="metric-content"><h4>Success Rate</h4><div class="metric-value" id="successRate">0%</div></div></div>
+<div class="metric-card purple"><div class="metric-icon"><i class="fas fa-users"></i></div><div class="metric-content"><h4>Avg. Recipients</h4><div class="metric-value" id="avgSize">0</div></div></div>
+</div>
+<div class="charts-section">
+<div class="chart-card"><canvas id="campaignChart"></canvas></div>
+<div class="chart-card"><canvas id="successChart"></canvas></div>
+</div>
+<div class="insights-section">
+<h4><i class="fas fa-lightbulb"></i> Insights & Recommendations</h4>
+<div id="insightsList" class="insights-list"></div>
+</div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{updateStats();initCharts();});
+</script>
+{% endblock %}

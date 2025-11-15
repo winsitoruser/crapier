@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}My Groups - Telegram Scraper{% endblock %}
+{% block page_title %}My Groups & Channels{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <div class="card">
+        <div class="card-header">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <i class="fas fa-list"></i>
+                <h2>My Groups & Channels</h2>
+            </div>
+            <button class="btn btn-primary" onclick="loadGroups(true)" id="refreshBtn">
+                <i class="fas fa-sync-alt"></i>
+                Refresh from Telegram
+            </button>
+        </div>
+        <div class="card-body">
+            <div id="groupsLoading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading your groups...</p>
+            </div>
+            
+            <div id="groupsError" class="error-state" style="display: none;">
+                <i class="fas fa-exclamation-circle"></i>
+                <p id="groupsErrorText"></p>
+                <button class="btn btn-secondary" onclick="loadGroups()">
+                    <i class="fas fa-redo"></i>
+                    Try Again
+                </button>
+            </div>
+            
+            <div id="groupsList" style="display: none;">
+                <div class="groups-filter">
+                    <input 
+                        type="text" 
+                        id="groupsSearch" 
+                        placeholder="🔍 Search groups..." 
+                        onkeyup="filterGroups()"
+                    >
+                    <span class="groups-count">
+                        <i class="fas fa-users"></i>
+                        <strong id="groupsTotal">0</strong> groups found
+                    </span>
+                </div>
+                
+                <div id="groupsGrid" class="groups-grid">
+                    <!-- Groups will be inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Auto-load on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        loadGroups();
+    });
+</script>
+{% endblock %}

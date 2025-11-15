@@ -1,0 +1,488 @@
+{% extends "base.html" %}
+
+{% block title %}Message Blaster - Telegram Scraper{% endblock %}
+{% block page_title %}Message Blaster{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Warning -->
+    <div class="card warning-card">
+        <div class="card-header" style="background: #dc3545;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h2>🚨 CRITICAL WARNING</h2>
+        </div>
+        <div class="card-body">
+            <div class="warning-box" style="border-color: #dc3545; background: #f8d7da;">
+                <i class="fas fa-ban" style="color: #dc3545;"></i>
+                <div>
+                    <strong style="color: #721c24;">EXTREME RISK OF BAN!</strong>
+                    <ul style="color: #721c24;">
+                        <li>This feature is VERY DANGEROUS for your account</li>
+                        <li>Telegram WILL detect and BAN spam behavior</li>
+                        <li>Use ONLY for users who opted-in to receive messages</li>
+                        <li>Use 10-15 second delay MINIMUM</li>
+                        <li>Send to max 10-20 users per session</li>
+                        <li>We are NOT responsible for account bans!</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-paper-plane"></i>
+            <h2>Send Messages</h2>
+        </div>
+        <div class="card-body">
+            <div class="form-group">
+                <label for="messageUserIds">
+                    <i class="fas fa-list"></i>
+                    User IDs (one per line or comma separated)
+                </label>
+                <textarea 
+                    id="messageUserIds" 
+                    rows="6"
+                    placeholder="Enter user IDs&#10;123456789&#10;987654321"
+                ></textarea>
+                <small>Get user IDs from scraped data</small>
+            </div>
+
+            <div class="form-group">
+                <label for="messageText">
+                    <i class="fas fa-comment"></i>
+                    Message
+                </label>
+                <textarea 
+                    id="messageText" 
+                    rows="8"
+                    placeholder="Enter your message here...&#10;&#10;Be respectful and personalize your message!"
+                ></textarea>
+                <small>Make it personal, not spam!</small>
+            </div>
+
+            <div class="form-group">
+                <label for="messageDelay">
+                    <i class="fas fa-clock"></i>
+                    Delay Between Messages (seconds)
+                </label>
+                <input 
+                    type="number" 
+                    id="messageDelay" 
+                    min="5" 
+                    max="60" 
+                    value="15"
+                >
+                <small><strong>RECOMMENDED: 15-20 seconds</strong> for safety</small>
+            </div>
+
+            <div class="form-actions">
+                <button class="btn btn-secondary" onclick="clearMessageForm()">
+                    <i class="fas fa-times"></i>
+                    Clear
+                </button>
+                <button class="btn btn-success" onclick="startSendMessages()">
+                    <i class="fas fa-paper-plane"></i>
+                    Send Messages
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Real-time Progress -->
+    <div id="messageProgress" class="card" style="display: none;">
+        <div class="card-header">
+            <i class="fas fa-paper-plane fa-pulse"></i>
+            <h2>Message Queue in Progress</h2>
+            <div class="safety-badge" id="safetyBadge">NORMAL</div>
+        </div>
+        <div class="card-body">
+            <!-- Queue Statistics -->
+            <div class="queue-stats-grid">
+                <div class="queue-stat-card total">
+                    <i class="fas fa-list"></i>
+                    <div>
+                        <strong id="queueTotal">0</strong>
+                        <span>Total Contacts</span>
+                    </div>
+                </div>
+                
+                <div class="queue-stat-card sent">
+                    <i class="fas fa-check-circle"></i>
+                    <div>
+                        <strong id="queueSent">0</strong>
+                        <span>Sent</span>
+                    </div>
+                </div>
+                
+                <div class="queue-stat-card failed">
+                    <i class="fas fa-times-circle"></i>
+                    <div>
+                        <strong id="queueFailed">0</strong>
+                        <span>Failed</span>
+                    </div>
+                </div>
+                
+                <div class="queue-stat-card queued">
+                    <i class="fas fa-clock"></i>
+                    <div>
+                        <strong id="queueQueued">0</strong>
+                        <span>Queued</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Bar -->
+            <div class="progress-section">
+                <div class="progress-header">
+                    <span id="progressText">Processing...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-bar-large">
+                    <div class="progress-fill-animated" id="messageProgressBar"></div>
+                </div>
+            </div>
+
+            <!-- Current Status -->
+            <div class="current-status">
+                <div class="status-row">
+                    <span class="status-label">
+                        <i class="fas fa-user"></i>
+                        Current Contact:
+                    </span>
+                    <span class="status-value" id="currentContact">-</span>
+                </div>
+                
+                <div class="status-row">
+                    <span class="status-label">
+                        <i class="fas fa-hourglass-half"></i>
+                        Est. Time Remaining:
+                    </span>
+                    <span class="status-value" id="timeRemaining">Calculating...</span>
+                </div>
+                
+                <div class="status-row">
+                    <span class="status-label">
+                        <i class="fas fa-tachometer-alt"></i>
+                        Current Delay:
+                    </span>
+                    <span class="status-value" id="currentDelay">-</span>
+                </div>
+            </div>
+
+            <!-- Live Feed -->
+            <div class="live-feed">
+                <div class="feed-header">
+                    <h4><i class="fas fa-broadcast-tower"></i> Live Feed</h4>
+                    <div class="feed-tabs">
+                        <button class="tab-btn active" onclick="switchTab('sent')">
+                            Sent (<span id="sentCount">0</span>)
+                        </button>
+                        <button class="tab-btn" onclick="switchTab('failed')">
+                            Failed (<span id="failedCount">0</span>)
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="feed-content" id="sentFeed">
+                    <div id="sentList" class="feed-list">
+                        <p class="text-muted">No messages sent yet...</p>
+                    </div>
+                </div>
+                
+                <div class="feed-content" id="failedFeed" style="display: none;">
+                    <div id="failedList" class="feed-list">
+                        <p class="text-muted">No failures yet...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Final Results -->
+    <div id="messageResults" class="card" style="display: none;">
+        <div class="card-header success">
+            <i class="fas fa-check-circle"></i>
+            <h2>Blasting Completed!</h2>
+        </div>
+        <div class="card-body">
+            <div class="result-stats">
+                <div class="stat-box success">
+                    <i class="fas fa-check-circle"></i>
+                    <strong id="messageSent">0</strong>
+                    <span>Sent Successfully</span>
+                </div>
+                <div class="stat-box error">
+                    <i class="fas fa-times-circle"></i>
+                    <strong id="messageFailed">0</strong>
+                    <span>Failed</span>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" onclick="location.reload()">
+                <i class="fas fa-redo"></i>
+                New Blast
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+.queue-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.queue-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: #f5f7fa;
+    border-radius: 12px;
+    border-left: 4px solid;
+}
+
+.queue-stat-card.total { border-left-color: #17a2b8; }
+.queue-stat-card.sent { border-left-color: #28a745; }
+.queue-stat-card.failed { border-left-color: #dc3545; }
+.queue-stat-card.queued { border-left-color: #ffc107; }
+
+.queue-stat-card i {
+    font-size: 2rem;
+}
+
+.queue-stat-card.total i { color: #17a2b8; }
+.queue-stat-card.sent i { color: #28a745; }
+.queue-stat-card.failed i { color: #dc3545; }
+.queue-stat-card.queued i { color: #ffc107; }
+
+.queue-stat-card strong {
+    display: block;
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+.queue-stat-card span {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.progress-section {
+    margin-bottom: 24px;
+}
+
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.progress-bar-large {
+    height: 32px;
+    background: #e9ecef;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.progress-fill-animated {
+    height: 100%;
+    background: linear-gradient(90deg, #0088cc, #28a745);
+    transition: width 0.5s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    position: relative;
+    overflow: hidden;
+}
+
+.progress-fill-animated::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+    to { left: 100%; }
+}
+
+.current-status {
+    background: #f8f9fa;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+}
+
+.status-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.status-row:last-child {
+    border-bottom: none;
+}
+
+.status-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #6c757d;
+    font-weight: 500;
+}
+
+.status-value {
+    font-weight: 700;
+    color: #2c3e50;
+}
+
+.live-feed {
+    border: 2px solid #e9ecef;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.feed-header {
+    background: #f8f9fa;
+    padding: 16px;
+    border-bottom: 2px solid #e9ecef;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.feed-header h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.feed-tabs {
+    display: flex;
+    gap: 8px;
+}
+
+.tab-btn {
+    padding: 8px 16px;
+    border: 2px solid #dee2e6;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.tab-btn.active {
+    background: #0088cc;
+    color: white;
+    border-color: #0088cc;
+}
+
+.feed-content {
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.feed-list {
+    padding: 16px;
+}
+
+.feed-item {
+    padding: 12px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    animation: fadeInUp 0.3s ease;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.feed-item.success {
+    background: #d4edda;
+    border-left: 4px solid #28a745;
+}
+
+.feed-item.error {
+    background: #f8d7da;
+    border-left: 4px solid #dc3545;
+}
+
+.feed-item-info {
+    flex: 1;
+}
+
+.feed-item-name {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.feed-item-detail {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.feed-item-time {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+.safety-badge {
+    padding: 6px 12px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.safety-badge.SAFE { background: #28a745; color: white; }
+.safety-badge.NORMAL { background: #17a2b8; color: white; }
+.safety-badge.WARNING { background: #ffc107; color: #000; }
+.safety-badge.DANGER { background: #dc3545; color: white; }
+</style>
+
+<script>
+let queuePollingInterval = null;
+
+function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+    
+    document.getElementById('sentFeed').style.display = tab === 'sent' ? 'block' : 'none';
+    document.getElementById('failedFeed').style.display = tab === 'failed' ? 'block' : 'none';
+}
+</script>
+
+<script>
+function clearMessageForm() {
+    document.getElementById('messageUserIds').value = '';
+    document.getElementById('messageText').value = '';
+}
+</script>
+{% endblock %}

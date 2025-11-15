@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ page_title }} - Message Blaster{% endblock %}
+{% block page_title %}Professional Message Blaster{% endblock %}
+{% block content %}
+<div class="page-container messages-pro">
+<div class="tabs-container">
+<div class="tabs-header">
+<a href="/messages/compose" class="tab-btn {% if active_tab == 'compose' %}active{% endif %}">
+<i class="fas fa-pen-fancy"></i> Compose
+</a>
+<a href="/messages/templates" class="tab-btn {% if active_tab == 'templates' %}active{% endif %}">
+<i class="fas fa-layer-group"></i> Templates
+</a>
+<a href="/messages/history" class="tab-btn {% if active_tab == 'history' %}active{% endif %}">
+<i class="fas fa-history"></i> History
+</a>
+<a href="/messages/analytics" class="tab-btn {% if active_tab == 'analytics' %}active{% endif %}">
+<i class="fas fa-chart-line"></i> Analytics
+</a>
+</div>
+<div class="tab-content active">
+{% block tab_content %}{% endblock %}
+</div>
+</div>
+</div>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/messages-pro-v2.css') }}">
+{% endblock %}
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/messages-pro-v2.js') }}"></script>
+{% if active_tab == 'analytics' %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+{% endif %}
+{% endblock %}

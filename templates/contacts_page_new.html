@@ -1,0 +1,604 @@
+{% extends "base.html" %}
+
+{% block title %}Contact Manager - Telegram Scraper{% endblock %}
+{% block page_title %}Contact Manager{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Warning -->
+    <div class="card warning-card">
+        <div class="card-header" style="background: #ff9800;">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h2>⚠️ Important</h2>
+        </div>
+        <div class="card-body">
+            <div class="warning-box">
+                <i class="fas fa-shield-alt"></i>
+                <div>
+                    <strong>Contact Management Guidelines:</strong>
+                    <ul>
+                        <li>Only add contacts you know or have permission to contact</li>
+                        <li>Respect Telegram's rate limits and policies</li>
+                        <li>Bulk operations are rate-limited automatically</li>
+                        <li>Use import/export for backup purposes</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contact List -->
+    <div class="card">
+        <div class="card-header">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <i class="fas fa-address-book"></i>
+                <h2>My Contacts</h2>
+                <span class="badge badge-primary" id="totalContacts">0</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button class="btn btn-sm btn-secondary" onclick="loadContacts()">
+                    <i class="fas fa-sync-alt"></i>
+                    Refresh
+                </button>
+                <button class="btn btn-sm btn-success" onclick="showImportModal()">
+                    <i class="fas fa-file-import"></i>
+                    Import
+                </button>
+                <button class="btn btn-sm btn-primary" onclick="exportContacts()">
+                    <i class="fas fa-file-export"></i>
+                    Export
+                </button>
+            </div>
+        </div>
+        
+        <div class="card-body">
+            <!-- Loading State -->
+            <div id="contactsLoading" class="loading-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <p>Loading contacts...</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="contactsError" class="error-state" style="display: none;">
+                <i class="fas fa-exclamation-circle"></i>
+                <p id="contactsErrorText"></p>
+                <button class="btn btn-secondary" onclick="loadContacts()">
+                    <i class="fas fa-redo"></i>
+                    Try Again
+                </button>
+            </div>
+
+            <!-- Contacts List -->
+            <div id="contactsContent" style="display: none;">
+                <!-- Toolbar -->
+                <div class="contacts-toolbar">
+                    <div class="toolbar-left">
+                        <div class="selection-controls">
+                            <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                            <label for="selectAll">Select All</label>
+                            <span class="selected-count" id="selectedCount">(0 selected)</span>
+                        </div>
+                        
+                        <div class="bulk-actions" id="bulkActions" style="display: none;">
+                            <button class="btn btn-sm btn-danger" onclick="bulkDelete()">
+                                <i class="fas fa-trash"></i>
+                                Delete Selected
+                            </button>
+                            <button class="btn btn-sm btn-primary" onclick="bulkExport()">
+                                <i class="fas fa-file-export"></i>
+                                Export Selected
+                            </button>
+                            <button class="btn btn-sm btn-success" onclick="bulkMessage()">
+                                <i class="fas fa-paper-plane"></i>
+                                Message Selected
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="toolbar-right">
+                        <div class="search-box">
+                            <i class="fas fa-search"></i>
+                            <input 
+                                type="text" 
+                                id="contactSearch" 
+                                placeholder="Search contacts..."
+                                oninput="filterContacts()"
+                            >
+                        </div>
+                        
+                        <select id="filterType" onchange="filterContacts()" class="filter-select">
+                            <option value="all">All Contacts</option>
+                            <option value="verified">Verified Only</option>
+                            <option value="premium">Premium Only</option>
+                            <option value="mutual">Mutual Contacts</option>
+                            <option value="has_username">With Username</option>
+                        </select>
+                        
+                        <select id="sortBy" onchange="sortContacts()" class="filter-select">
+                            <option value="name">Sort by Name</option>
+                            <option value="username">Sort by Username</option>
+                            <option value="recent">Recently Added</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Contacts Table -->
+                <div class="table-container">
+                    <table class="contacts-table">
+                        <thead>
+                            <tr>
+                                <th width="40"></th>
+                                <th>Contact</th>
+                                <th>Username</th>
+                                <th>Phone</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contactsTableBody">
+                            <!-- Contacts will be inserted here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="pagination-container">
+                    <div class="pagination-info">
+                        Showing <strong id="showingStart">0</strong> to <strong id="showingEnd">0</strong> of <strong id="showingTotal">0</strong> contacts
+                    </div>
+                    <div class="pagination-controls" id="paginationControls">
+                        <!-- Pagination buttons will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Contact Manually -->
+    <div class="card">
+        <div class="card-header">
+            <i class="fas fa-user-plus"></i>
+            <h2>Add Contact Manually</h2>
+        </div>
+        <div class="card-body">
+            <form id="addContactForm" onsubmit="addSingleContact(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="contactFirstName">
+                            <i class="fas fa-user"></i>
+                            First Name *
+                        </label>
+                        <input type="text" id="contactFirstName" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contactLastName">
+                            <i class="fas fa-user"></i>
+                            Last Name
+                        </label>
+                        <input type="text" id="contactLastName">
+                    </div>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="contactPhone">
+                            <i class="fas fa-phone"></i>
+                            Phone Number *
+                        </label>
+                        <input type="tel" id="contactPhone" placeholder="+1234567890" required>
+                        <small>Include country code (e.g., +1 for US)</small>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-user-plus"></i>
+                    Add Contact
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Import Modal -->
+<div id="importModal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2><i class="fas fa-file-import"></i> Import Contacts</h2>
+            <button class="close-btn" onclick="closeImportModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="import-options">
+                <div class="import-option" onclick="selectImportType('csv')">
+                    <i class="fas fa-file-csv"></i>
+                    <h4>Import from CSV</h4>
+                    <p>Upload a CSV file with contacts</p>
+                </div>
+                
+                <div class="import-option" onclick="selectImportType('json')">
+                    <i class="fas fa-file-code"></i>
+                    <h4>Import from JSON</h4>
+                    <p>Upload a JSON file with contacts</p>
+                </div>
+                
+                <div class="import-option" onclick="selectImportType('scraped')">
+                    <i class="fas fa-download"></i>
+                    <h4>From Scraped Data</h4>
+                    <p>Import from previously scraped members</p>
+                </div>
+            </div>
+            
+            <div id="importFileSection" style="display: none;">
+                <div class="form-group">
+                    <label>
+                        <i class="fas fa-file-upload"></i>
+                        Select File
+                    </label>
+                    <input type="file" id="importFile" accept=".csv,.json">
+                </div>
+                
+                <div class="form-group">
+                    <label>File Format Requirements:</label>
+                    <div class="format-info">
+                        <strong>CSV Format:</strong>
+                        <code>first_name,last_name,phone</code>
+                        <br><br>
+                        <strong>JSON Format:</strong>
+                        <code>[{"first_name": "John", "last_name": "Doe", "phone": "+1234567890"}]</code>
+                    </div>
+                </div>
+                
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="closeImportModal()">Cancel</button>
+                    <button class="btn btn-success" onclick="processImport()">
+                        <i class="fas fa-upload"></i>
+                        Import Contacts
+                    </button>
+                </div>
+            </div>
+            
+            <div id="importScrapedSection" style="display: none;">
+                <p>Select a scraped data file from the output folder:</p>
+                <select id="scrapedFileSelect" class="form-control">
+                    <option value="">Select a file...</option>
+                </select>
+                
+                <div class="modal-actions">
+                    <button class="btn btn-secondary" onclick="closeImportModal()">Cancel</button>
+                    <button class="btn btn-success" onclick="importFromScraped()">
+                        <i class="fas fa-download"></i>
+                        Import from Scraped
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Contacts Table */
+.contacts-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding: 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.toolbar-left,
+.toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.selection-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: white;
+    border-radius: 6px;
+    border: 2px solid #dee2e6;
+}
+
+.selection-controls input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+.selection-controls label {
+    margin: 0;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.selected-count {
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.bulk-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.search-box i {
+    position: absolute;
+    left: 12px;
+    color: #6c757d;
+}
+
+.search-box input {
+    padding-left: 36px;
+    width: 250px;
+}
+
+.filter-select {
+    padding: 8px 12px;
+    border: 2px solid #dee2e6;
+    border-radius: 6px;
+    background: white;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.contacts-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.contacts-table thead {
+    background: #f8f9fa;
+}
+
+.contacts-table th {
+    padding: 12px;
+    text-align: left;
+    font-weight: 600;
+    color: #495057;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.contacts-table tbody tr {
+    border-bottom: 1px solid #dee2e6;
+    transition: background 0.2s ease;
+}
+
+.contacts-table tbody tr:hover {
+    background: #f8f9fa;
+}
+
+.contacts-table td {
+    padding: 12px;
+    vertical-align: middle;
+}
+
+.contact-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.contact-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.contact-details {
+    flex: 1;
+}
+
+.contact-name {
+    font-weight: 600;
+    color: #2c3e50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.contact-badges {
+    display: flex;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.contact-badges .badge {
+    font-size: 0.7rem;
+    padding: 2px 6px;
+}
+
+.badge {
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.badge-verified {
+    background: #17a2b8;
+    color: white;
+}
+
+.badge-premium {
+    background: #ffc107;
+    color: #000;
+}
+
+.badge-mutual {
+    background: #28a745;
+    color: white;
+}
+
+.badge-primary {
+    background: #0088cc;
+    color: white;
+}
+
+.status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.status-dot.online {
+    background: #28a745;
+}
+
+.status-dot.offline {
+    background: #6c757d;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 6px;
+}
+
+.btn-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+}
+
+/* Pagination */
+.pagination-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+.pagination-controls {
+    display: flex;
+    gap: 6px;
+}
+
+.page-btn {
+    padding: 6px 12px;
+    border: 2px solid #dee2e6;
+    background: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.page-btn:hover {
+    background: #f8f9fa;
+}
+
+.page-btn.active {
+    background: #0088cc;
+    color: white;
+    border-color: #0088cc;
+}
+
+.page-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Form Row */
+.form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+/* Import Modal */
+.import-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.import-option {
+    text-align: center;
+    padding: 24px;
+    border: 2px solid #dee2e6;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.import-option:hover {
+    border-color: #0088cc;
+    background: #f8f9fa;
+    transform: translateY(-2px);
+}
+
+.import-option i {
+    font-size: 3rem;
+    color: #0088cc;
+    margin-bottom: 12px;
+}
+
+.import-option h4 {
+    margin-bottom: 8px;
+}
+
+.import-option p {
+    color: #6c757d;
+    font-size: 0.9rem;
+    margin: 0;
+}
+
+.format-info {
+    background: #f8f9fa;
+    padding: 16px;
+    border-radius: 8px;
+    border-left: 4px solid #0088cc;
+}
+
+.format-info code {
+    background: #e9ecef;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+</style>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/contacts.js') }}"></script>
+{% endblock %}
